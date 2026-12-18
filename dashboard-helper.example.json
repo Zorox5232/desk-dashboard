@@ -1,0 +1,9 @@
+{
+  "songPage": "<Notion page id of your Song of the day page>",
+  "briefPage": "<Notion page id of your Morning Brief page>",
+  "tasksPage": "<Notion page id of your Tasks page>",
+  "jobsDb": "<Notion database id, optional>",
+  "carsDb": "<Notion database id, optional>",
+  "vinTask": "VIN Check night search",
+  "jobScanFile": "..\\JobHunter\\state\\last-scan.json"
+}

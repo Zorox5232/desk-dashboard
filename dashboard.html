@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desk Dashboard</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+  /* Quiet paper-on-dark sheet. One accent (amber) means "this needs you"; nothing else is coloured. */
+  :root {
+    --bg: #131211;
+    --raise: #1d1b19;
+    --rule: #2a2724;
+    --text: #ebe5da;
+    --soft: #b9b2a6;
+    --muted: #888076;
+    --faint: #5b554e;
+    --amber: #e3a54a;
+    --red: #e46a52;
+    --green: #93b277;
+    --mono: "IBM Plex Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+    font-size: 14px; line-height: 1.5;
+    padding: 20px 22px 24px;
+    overflow-x: hidden;
+  }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 3px; }
+  a { color: inherit; text-decoration-color: var(--faint); text-underline-offset: 3px; }
+  a:hover { color: var(--amber); text-decoration-color: var(--amber); }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 2px; }
+
+  header { display: flex; align-items: baseline; gap: 12px; }
+  h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
+  #clock { margin-left: auto; font-family: var(--mono); font-size: 20px; color: var(--soft); }
+  #updated { color: var(--muted); font-size: 12.5px; margin: 2px 0 0; }
+  #updated.stale { color: var(--amber); }
+
+  /* the one line that tells you whether anything needs you */
+  #status { margin: 16px 0 6px; font-size: 15px; }
+  #status.busy { color: var(--amber); font-weight: 600; }
+  #status.calm { color: var(--faint); font-size: 13px; }
+
+  section { padding: 14px 0; border-top: 1px solid var(--rule); }
+  h2 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--soft); }
+  h2 .n { font-family: var(--mono); color: var(--amber); margin-left: 6px; font-weight: 500; }
+  h3 { margin: 10px 0 2px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+
+  /* items that need action stand out; everything else stays plain */
+  .item { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 7px 0 7px 10px; border-left: 2px solid var(--amber); margin-bottom: 6px; }
+  .item.later { border-left-color: var(--rule); }
+  .item .t { font-weight: 600; }
+  .item .s { grid-column: 1; color: var(--muted); font-size: 12.5px; }
+  .item .r { grid-row: 1 / span 2; grid-column: 2; align-self: center; display: flex; align-items: center; gap: 10px;
+             font-family: var(--mono); font-size: 13px; color: var(--amber); white-space: nowrap; }
+  .item .r.urgent { color: var(--red); }
+  .item.later .r { color: var(--muted); }
+  .done-btn { font: 500 12px "IBM Plex Sans", sans-serif; color: var(--soft); background: transparent; border: 1px solid var(--rule);
+              border-radius: 4px; padding: 4px 9px; min-height: 28px; cursor: pointer; }
+  .done-btn:hover { border-color: var(--green); color: var(--green); }
+  .done-btn:active { background: var(--raise); }
+  .done-btn:disabled { cursor: default; color: var(--faint); border-color: var(--rule); }
+  .done-btn.err { border-color: var(--red); color: var(--red); }
+
+  .day { color: var(--muted); font-size: 12.5px; margin: 10px 0 2px; }
+  .day:first-of-type { margin-top: 0; }
+  .day.clash { color: var(--amber); font-weight: 600; }
+  .ev { display: grid; grid-template-columns: 104px 1fr; gap: 10px; padding: 3px 0; }
+  .ev .when { color: var(--muted); font-family: var(--mono); font-size: 13px; }
+  .ev .where { display: block; color: var(--muted); font-size: 12.5px; }
+  .tag { font-family: var(--mono); font-size: 11px; color: var(--muted); border: 1px solid var(--rule); border-radius: 3px; padding: 0 5px; margin-left: 6px; }
+
+  .brief p { margin: 0 0 6px; color: var(--soft); }
+  .brief p.lead { color: var(--text); font-weight: 500; }
+  .brief p.old { color: var(--muted); font-size: 12.5px; }
+  .brief .attn p { color: var(--text); padding-left: 10px; border-left: 2px solid var(--amber); }
+
+  .saved .item { border-left-color: var(--green); }
+  .saved .item .r { color: var(--green); }
+
+  .auto p { margin: 0 0 4px; color: var(--amber); }
+
+  /* song of the day: picked every night from the Kanye West playlist */
+  .song .pick { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 4px 0 8px; }
+  .song .pick .k { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+  .song .pick .t { font-size: 16px; font-weight: 600; }
+  .song .pick .sc { font-family: var(--mono); color: var(--soft); align-self: baseline; }
+  .song .pick .why { grid-column: 1 / -1; color: var(--soft); font-size: 13px; }
+  .song .pick.next .t { font-size: 14px; color: var(--soft); }
+  .mood { margin-top: 8px; padding-top: 10px; border-top: 1px dashed var(--rule); }
+  .mood .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .mood input[type=text] { flex: 1; min-width: 0; font: 13px "IBM Plex Sans", sans-serif; color: var(--text); background: var(--raise);
+                           border: 1px solid var(--rule); border-radius: 4px; padding: 6px 8px; }
+  .mood input[type=text]:focus { outline: none; border-color: var(--soft); }
+  .mood .lbl { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .mood input[type=range] { flex: 1; accent-color: var(--soft); }
+  .mood .ev-n { font-family: var(--mono); width: 2ch; text-align: right; color: var(--soft); }
+  .mood .seg button, .mood .save { font: 500 12px "IBM Plex Sans", sans-serif; color: var(--soft); background: transparent;
+                                   border: 1px solid var(--rule); border-radius: 4px; padding: 4px 10px; min-height: 28px; cursor: pointer; }
+  .mood .seg button.on { color: var(--text); border-color: var(--soft); background: var(--raise); }
+  .mood .save { margin-left: auto; }
+  .mood .save:hover { border-color: var(--green); color: var(--green); }
+  .mood .note { color: var(--faint); font-size: 12px; }
+  .mood .note.err { color: var(--red); }
+
+  .body-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .body-nums .v { font-family: var(--mono); font-size: 20px; }
+  .body-nums .k { color: var(--muted); font-size: 12px; }
+  .body-line { color: var(--soft); margin: 10px 0 0; font-size: 13px; }
+  .bars { display: flex; align-items: flex-end; gap: 6px; height: 34px; margin-top: 12px; }
+  .bars div { flex: 1; background: #2c2925; min-height: 2px; }
+  .bars div.last { background: var(--soft); }
+  .bars-l { display: flex; gap: 6px; color: var(--faint); font-size: 11px; font-family: var(--mono); margin-top: 3px; }
+  .bars-l span { flex: 1; text-align: center; }
+
+  /* empty sections and healthy automations: faint lines at the bottom, easy to ignore */
+  #quiet { color: var(--faint); font-size: 12.5px; padding: 12px 0 0; border-top: 1px solid var(--rule); }
+  #quiet p { margin: 0 0 3px; }
+  footer { color: var(--faint); font-size: 12px; margin-top: 14px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="today">Today</h1>
+  <span id="clock">--:--</span>
+</header>
+<p id="updated">Loading</p>
+<div id="status"></div>
+<main id="app"></main>
+
+<!-- song.js and mood.js: helper, from the Notion page Song of the day (picks written by the nightly cloud task). data.js: Dashboard refresh task. health.js: withings-sync.ps1. notion.js, saved-notion.js, status.js, helper-key.js: dashboard-helper.ps1 -->
+<script src="data.js"></script>
+<script src="health.js"></script>
+<script src="saved.js"></script>
+<script src="notion.js"></script>
+<script src="saved-notion.js"></script>
+<script src="status.js"></script>
+<script src="helper-key.js"></script>
+<script src="song.js"></script>
+<script src="mood.js"></script>
+<script>
+(function () {
+  const TZ = "Europe/Vilnius";
+  // Phone alarms: 7:00 on Mon, Tue, Wed, Fri and 10:00 on Thu, Sat, Sun (keyed by weekday, 0 = Sunday)
+  const ALARM = { 0: ["10:00", "01:30"], 1: ["7:00", "23:30"], 2: ["7:00", "23:30"], 3: ["7:00", "23:30"], 4: ["10:00", "01:30"], 5: ["7:00", "23:30"], 6: ["10:00", "01:30"] };
+  const SHIFT = /shift|pamain|pardavėj|darbas|dayforce/i;
+
+  const D = window.DASH, N = window.NOTION, ST = window.STATUS, HELPER = window.HELPER;
+  // health.js comes from the local Withings connector (withings-sync.ps1); it wins over data.js when newer
+  if (D && window.HEALTH && (window.HEALTH.nights || []).length) {
+    const old = D.health || {};
+    if (!old.lastSync || !window.HEALTH.lastSync || new Date(window.HEALTH.lastSync) >= new Date(old.lastSync)) {
+      D.health = Object.assign({}, old, window.HEALTH);
+      if (!D.sources.includes("Withings")) D.sources = ["Withings", ...D.sources];
+    }
+  }
+  const SONG = window.SONG, MOOD = window.MOOD;
+  const app = document.getElementById("app");
+  const $ = (s) => document.querySelector(s);
+  // No dot separators anywhere, even if they arrive in the data
+  const undot = (s) => String(s ?? "").replace(/\s*[·•∙]\s*/g, ", ");
+  const esc = (s) => undot(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const fmt = (d, o) => new Intl.DateTimeFormat("en-GB", Object.assign({ timeZone: TZ }, o)).format(d);
+  const dayKey = (d) => fmt(d, { year: "numeric", month: "2-digit", day: "2-digit" });
+  const hm = (min) => `${Math.floor(min / 60)}h ${String(Math.round(min % 60)).padStart(2, "0")}m`;
+  const num = (n) => Math.round(n || 0).toLocaleString("en-US");
+  const mean = (a) => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
+  const list = (a) => a.length < 2 ? (a[0] || "") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const norm = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const time = (d) => fmt(d, { hour: "2-digit", minute: "2-digit" });
+  const noon = (iso) => new Date(iso + "T12:00:00+02:00");
+
+  function countdown(ms) {
+    if (ms <= 0) return "now";
+    const m = Math.floor(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+    if (d >= 1) return `${d}d ${h % 24}h`;
+    if (h >= 1) return `${h}h ${m % 60}m`;
+    return `${m}m`;
+  }
+  function relDay(d, now) {
+    const a = dayKey(d);
+    if (a === dayKey(now)) return "Today";
+    if (a === dayKey(new Date(now.getTime() + 864e5))) return "Tomorrow";
+    if (a === dayKey(new Date(now.getTime() - 864e5))) return "Yesterday";
+    return fmt(d, { weekday: "short", day: "numeric", month: "short" });
+  }
+  const relLower = (d, now) => { const r = relDay(d, now); return /^(Today|Tomorrow|Yesterday)$/.test(r) ? r.toLowerCase() : "on " + r; };
+
+  // tasks ticked off from this window: hidden until Notion and data.js catch up
+  function loadDone() { try { return JSON.parse(localStorage.getItem("doneIds") || "{}"); } catch (e) { return {}; } }
+  function saveDone(m) { try { localStorage.setItem("doneIds", JSON.stringify(m)); } catch (e) {} }
+  let doneLocal = loadDone();
+  for (const k in doneLocal) if (Date.now() - doneLocal[k] > 2 * 864e5) delete doneLocal[k];
+  saveDone(doneLocal);
+  let saving = false;
+
+  // Jobs and cars that scored 80 or more. saved.js is the list on disk, saved-notion.js comes from the helper,
+  // data.js may bring some too; anything seen once is kept in this window's storage so it doesn't vanish.
+  function savedItems() {
+    let kept = [];
+    try { kept = JSON.parse(localStorage.getItem("saved80") || "[]"); } catch (e) {}
+    const all = [...((window.SAVED_NOTION && window.SAVED_NOTION.items) || []), ...((window.SAVED && window.SAVED.items) || []), ...((D && D.saved) || []), ...kept];
+    const byKey = new Map();
+    for (const x of all) {
+      if (Math.max(x.score || 0, x.drift || 0) < 80) continue;
+      const key = x.url || x.notion || x.title;
+      if (!byKey.has(key)) byKey.set(key, x);
+    }
+    const out = [...byKey.values()].sort((a, b) => (b.found || "").localeCompare(a.found || ""));
+    try { localStorage.setItem("saved80", JSON.stringify(out)); } catch (e) {}
+    return out;
+  }
+
+  // A brief line that only says nothing is happening adds nothing: "Overdue: Nothing", "[Study] No Moodle deadlines"
+  const EMPTY = /^(?:[A-Z][\w ]{0,30}:\s*)?(?:nothing|none\b|no\b)/i;
+  const keep = (line) => !EMPTY.test(String(line).replace(/^\[[^\]]+\]\s*/, "").trim());
+  const BRIEF_SKIP = /^(today|this week|waiting on|sleep|activity|bedtime tonight|task list)$/i;  // shown elsewhere on the page
+  const BRIEF_ATTN = /^(needs your attention|heads-up)$/i;
+
+  function bedtime(now) {
+    // after midnight the alarm that matters is today's
+    const h = +fmt(now, { hour: "2-digit", hourCycle: "h23" });
+    const day = h < 5 ? now : new Date(now.getTime() + 864e5);
+    const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(fmt(day, { weekday: "short" }));
+    const [alarm, bed] = ALARM[wd];
+    const late = (bed === "23:30" && h >= 22) || (bed === "01:30" && (h >= 23 || h < 2));
+    return { alarm, bed, late, dayName: fmt(day, { weekday: "long" }) };
+  }
+
+  function automations(now) {
+    const bad = [], ok = [];
+    if (ST && ST.vin) {
+      const v = ST.vin;
+      if (v.missing) ok.push("VIN Check night search is switched off");
+      else if (!v.last) bad.push("VIN Check night search has never run");
+      else {
+        const last = new Date(v.last), ageH = (now - last) / 36e5, code = Number(v.result);
+        const when = `${relLower(last, now)} at ${time(last)}`;
+        if (code !== 0 && code !== 267009) bad.push(`VIN Check night search failed ${when} (code 0x${(code >>> 0).toString(16)})`);
+        else if (ageH > 30) bad.push(`VIN Check night search last ran ${when}: is the PC asleep at 03:30?`);
+        else ok.push(`VIN Check night search ran ${when}`);
+      }
+    }
+    if (ST && ST.jobs && ST.jobs.date) {
+      const j = ST.jobs, at = new Date(`${j.date}T${j.time || "21:00"}:00+02:00`), ageH = (now - at) / 36e5;
+      const when = `${relLower(at, now)} at ${time(at)}`;
+      if (j.status !== "ok") bad.push(`Job scan ${when} stopped: ${j.status === "chrome-unavailable" ? "Claude in Chrome was not connected" : j.status}`);
+      else if (ageH > 30) bad.push(`Job scan last ran ${when}: it only runs while the Claude app is open, 21:00 to 00:00`);
+      else ok.push(`Job scan ran ${when}, ${j.new || 0} new`);
+    }
+    if (!N) ok.push("Notion sync is off: run dashboard-helper.ps1 -Setup");
+    else for (const e of (N.errors || [])) bad.push(e);
+    return { bad, ok };
+  }
+
+  // mood check-in draft survives re-renders and reloads; the helper saves it for the nightly song pick
+  const loadDraft = () => { try { return JSON.parse(localStorage.getItem("moodDraft") || "null"); } catch (e) { return null; } };
+  let draft = loadDraft();
+  const todayIso = () => { const n = new Date(); return `${fmt(n,{year:"numeric"})}-${fmt(n,{month:"2-digit"})}-${fmt(n,{day:"2-digit"})}`; };
+  if (!draft || draft.date !== todayIso()) {
+    const m = MOOD && MOOD.date === todayIso() ? MOOD : null;
+    draft = { date: todayIso(), word: m ? m.word : "", energy: m && m.energy ? m.energy : 5, note: m ? m.note : "", want: m ? m.want : "match", dirty: false };
+  }
+  const saveDraft = () => { try { localStorage.setItem("moodDraft", JSON.stringify(draft)); } catch (e) {} };
+  let moodMsg = "";
+  const typing = () => { const a = document.activeElement; return !!(a && a.closest && a.closest(".mood")); };
+
+  function songBlock(now) {
+    const tIso = todayIso();
+    const tm = new Date(now.getTime() + 864e5);
+    const tmIso = `${fmt(tm,{year:"numeric"})}-${fmt(tm,{month:"2-digit"})}-${fmt(tm,{day:"2-digit"})}`;
+    const picks = SONG ? [SONG.today, SONG.tomorrow].filter(Boolean) : [];
+    const forToday = picks.find(p => p.date === tIso), forTomorrow = picks.find(p => p.date === tmIso);
+    const link = (p) => p.url || `https://open.spotify.com/search/${encodeURIComponent(p.title + " Kanye West")}`;
+    const pick = (p, label, cls) => `<div class="pick ${cls}"><span class="k">${label}</span>
+      <span class="t"><a href="${esc(link(p))}" target="_blank">${esc(p.title)}</a></span><span class="sc">${p.score != null ? esc(p.score) + "/100" : ""}</span>
+      ${p.why ? `<span class="why">${esc(p.why)}</span>` : ""}</div>`;
+    let html = "";
+    if (forToday) html += pick(forToday, forToday === (SONG && SONG.tomorrow) ? "Today, picked last night" : "Today", "");
+    if (forTomorrow) html += pick(forTomorrow, "Tomorrow", "next");
+    if (!html) html = `<p class="body-line" style="margin:0 0 6px">No pick yet. The song is chosen every night around 22:43.</p>`;
+    const saved = MOOD && MOOD.date === tIso && !draft.dirty;
+    const note = moodMsg || (saved ? `Saved at ${time(new Date(MOOD.at))}. Tonight's pick will use it.` : "Optional. Tonight's pick uses it. You can also fill it in on your phone, on the Notion page Song of the day.");
+    const dis = HELPER && HELPER.key ? "" : " disabled title=\"The dashboard helper isn't running\"";
+    return `<section class="song"><h2>Song of the day</h2>${html}
+      <div class="mood">
+        <div class="row"><input type="text" id="m-word" maxlength="40" placeholder="Mood in one word" value="${esc(draft.word)}"></div>
+        <div class="row"><span class="lbl">Energy</span><input type="range" id="m-energy" min="1" max="10" value="${Number(draft.energy) || 5}"><span class="ev-n" id="m-en">${Number(draft.energy) || 5}</span></div>
+        <div class="row"><input type="text" id="m-note" maxlength="300" placeholder="What happened today, one line" value="${esc(draft.note)}"></div>
+        <div class="row"><span class="seg"><button data-want="match" class="${draft.want !== "lift" ? "on" : ""}">Match the mood</button> <button data-want="lift" class="${draft.want === "lift" ? "on" : ""}">Lift it</button></span>
+          <button class="save" id="m-save"${dis}>Save</button></div>
+        <p class="note${/fail|isn't|wrong/i.test(moodMsg) ? " err" : ""}">${esc(note)}</p>
+      </div></section>`;
+  }
+
+  function render() {
+    if (saving || typing()) return;
+    const now = new Date();
+    $("#today").textContent = fmt(now, { weekday: "long", day: "numeric", month: "long" });
+    $("#clock").textContent = time(now);
+
+    if (!D) { $("#updated").textContent = "No data yet: data.js is missing. Run the Dashboard refresh task in Claude."; return; }
+
+    const gen = new Date(D.generatedAt);
+    const ageH = (now - gen) / 36e5;
+    const upd = $("#updated");
+    upd.classList.toggle("stale", ageH > 8);
+    upd.textContent = `Updated ${relLower(gen, now)} at ${time(gen)} from ${list(D.sources)}.` + (ageH > 8 ? " That is old: is the Claude app open?" : "");
+
+    // ---- tasks: dates from data.js, Done buttons and fresher state from Notion (via the helper)
+    const nTasks = (N && N.tasks) || [];
+    const nFresh = N && N.at && new Date(N.at) > gen;
+    const match = (title) => {
+      const k = norm(title); if (k.length < 3) return null;
+      return nTasks.find(x => { const t = norm(x.title); return t.length >= 3 && (t === k || t.includes(k) || k.includes(t)); }) || null;
+    };
+    const T = D.tasks || { active: [], waiting: [] };
+    const used = new Set();
+    let active = (T.active || []).map(t => { const m = match(t.title); if (m) used.add(m.id); return Object.assign({}, t, { nid: m && m.id, nChecked: m && m.checked }); })
+      .filter(t => !(t.nid && (doneLocal[t.nid] || (nFresh && t.nChecked))));
+    // tasks added in Notion after the last refresh have no date yet
+    const extra = nTasks.filter(x => !x.checked && !used.has(x.id) && !doneLocal[x.id] && /^active$/i.test(x.section))
+      .map(x => ({ title: x.title, course: x.text.replace(x.title, "").replace(/^\s*-\s*/, ""), due: null, nid: x.id }));
+    active = active.sort((a, b) => new Date(a.due) - new Date(b.due));
+    const overdue = active.filter(t => new Date(t.due) <= now);
+    const upcoming = active.filter(t => new Date(t.due) > now);
+    const waiting = T.waiting || [];
+    const canDone = !!(HELPER && HELPER.key);
+
+    // ---- calendar and shifts
+    const evs = (D.calendar || []).map(e => Object.assign({}, e, { s: new Date(e.start), e2: e.end ? new Date(e.end) : null, shift: SHIFT.test(e.title || "") }))
+      .filter(e => (e.e2 || e.s) > now).sort((a, b) => a.s - b.s);
+    const week = evs.filter(e => e.s.getTime() < now.getTime() + 8 * 864e5);
+    const todayEvs = week.filter(e => dayKey(e.s) === dayKey(now));
+    const shiftDays = new Set(week.filter(e => e.shift).map(e => dayKey(e.s)));
+    const clashes = [...overdue, ...upcoming].filter(t => t.due && shiftDays.has(dayKey(new Date(t.due))));
+    const clashDays = new Set(clashes.map(t => dayKey(new Date(t.due))));
+
+    const saved = savedItems();
+    const newSaved = saved.filter(x => x.found && (now - noon(x.found)) < 3 * 864e5);
+    const auto = automations(now);
+    const bed = bedtime(now);
+
+    // ---- status line
+    const soon = upcoming.filter(t => new Date(t.due) - now < 7 * 864e5);
+    const bits = [];
+    if (overdue.length) bits.push(`${overdue.length} overdue`);
+    if (soon.length) bits.push(`${soon.length} due this week`);
+    if (clashDays.size) bits.push(`${clashDays.size === 1 ? "a day" : clashDays.size + " days"} with a deadline and a shift`);
+    if (todayEvs.length) bits.push(`${todayEvs.length} ${todayEvs.length === 1 ? "thing" : "things"} on today`);
+    if (newSaved.length) bits.push(`${newSaved.length} new 80+ ${newSaved.length === 1 ? "find" : "finds"}`);
+    if (auto.bad.length) bits.push(`${auto.bad.length} ${auto.bad.length === 1 ? "automation needs" : "automations need"} a look`);
+    if (bed.late) bits.push(`bed by ${bed.bed}`);
+    const st = $("#status");
+    st.className = bits.length ? "busy" : "calm";
+    st.textContent = bits.length ? cap(list(bits)) + "." : "Nothing needs you right now.";
+
+    const blocks = [], quiet = [];
+    const doneBtn = (id) => canDone && id ? `<button class="done-btn" data-done="${esc(id)}" title="Tick it off on the Notion Tasks page">Done</button>` : "";
+
+    // ---- deadlines
+    const dl = [...overdue, ...upcoming, ...extra];
+    if (dl.length) {
+      blocks.push(`<section><h2>Deadlines<span class="n">${dl.length}</span></h2>${dl.map(t => {
+        const due = t.due ? new Date(t.due) : null, ms = due ? due - now : Infinity, far = ms > 7 * 864e5;
+        const when = due ? fmt(due, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "no date yet";
+        const sub = [t.course, when, due && shiftDays.has(dayKey(due)) ? "shift that day" : "", t.note].filter(Boolean).map(esc).join(", ");
+        const title = t.url ? `<a href="${esc(t.url)}" target="_blank">${esc(t.title)}</a>` : esc(t.title);
+        const left = !due ? "" : ms <= 0 ? "overdue" : countdown(ms);
+        return `<div class="item${far ? " later" : ""}"><span class="t">${title}</span><span class="s">${sub}</span>
+          <span class="r${ms < 2 * 864e5 ? " urgent" : ""}">${left}${doneBtn(t.nid)}</span></div>`;
+      }).join("")}</section>`);
+    } else quiet.push("nothing due");
+
+    // ---- automations that need a look (healthy ones go to the quiet lines)
+    if (auto.bad.length) blocks.push(`<section class="auto"><h2>Automations</h2>${auto.bad.map(b => `<p>${esc(b)}</p>`).join("")}</section>`);
+
+    // ---- next 7 days
+    if (week.length) {
+      let html = "", lastDay = "";
+      week.forEach(e => {
+        const dk = relDay(e.s, now), key = dayKey(e.s);
+        if (dk !== lastDay) { html += `<div class="day${clashDays.has(key) ? " clash" : ""}">${dk}${clashDays.has(key) ? ", deadline and shift" : ""}</div>`; lastDay = dk; }
+        const t = time(e.s) + (e.e2 ? "–" + time(e.e2) : "");
+        html += `<div class="ev"><span class="when">${t}</span><span>${esc(e.title)}${e.shift ? `<span class="tag">shift</span>` : ""}${e.location ? `<span class="where">${esc(e.location)}</span>` : ""}</span></div>`;
+      });
+      blocks.push(`<section><h2>Next 7 days</h2>${html}</section>`);
+    } else quiet.push("nothing on the calendar this week");
+
+    // ---- morning brief (from Notion via the helper), else the refresh task's brief
+    const nb = N && N.brief && (N.brief.summary || (N.brief.sections || []).length) ? N.brief : null;
+    if (nb) {
+      const genDay = nb.generated ? nb.generated.slice(0, 10) : "";
+      const isToday = genDay && dayKey(noon(genDay)) === dayKey(now);
+      const secs = (nb.sections || []).filter(s => !BRIEF_SKIP.test(s.title.trim()))
+        .map(s => ({ title: s.title, attn: BRIEF_ATTN.test(s.title.trim()), items: (s.items || []).filter(keep) }))
+        .filter(s => s.items.length)
+        .sort((a, b) => b.attn - a.attn);
+      blocks.push(`<section class="brief"><h2>Morning brief</h2>
+        ${isToday ? "" : `<p class="old">From ${genDay ? fmt(noon(genDay), { weekday: "long", day: "numeric", month: "short" }) : "an earlier run"}.</p>`}
+        ${nb.summary ? `<p class="lead">${esc(nb.summary)}</p>` : ""}
+        ${secs.map(s => `<div class="${s.attn ? "attn" : ""}"><h3>${esc(s.title)}</h3>${s.items.map(i => `<p>${esc(i)}</p>`).join("")}</div>`).join("")}
+      </section>`);
+    } else if (D.brief) {
+      const bl = (D.brief.bullets || []).filter(keep);
+      if (D.brief.headline || bl.length) blocks.push(`<section class="brief"><h2>Brief</h2>${D.brief.headline ? `<p class="lead">${esc(D.brief.headline)}</p>` : ""}${bl.map(b => `<p>${esc(b)}</p>`).join("")}</section>`);
+    }
+
+    blocks.push(songBlock(now));
+
+    // ---- saved 80+
+    if (saved.length) {
+      blocks.push(`<section class="saved"><h2>Saved, scored 80 or more</h2>${saved.map(x => {
+        const label = (x.score || 0) >= 80 ? `${x.score}` : `drift ${x.drift}`;
+        const sub = [x.kind === "car" ? "Car" : "Job", x.org, x.meta, x.found ? "found " + fmt(noon(x.found), { day: "numeric", month: "short" }) : ""].filter(Boolean).map(esc).join(", ");
+        const link = x.url || x.notion;
+        return `<div class="item"><span class="t">${link ? `<a href="${esc(link)}" target="_blank">${esc(x.title)}</a>` : esc(x.title)}</span><span class="s">${sub}${x.notion && x.url ? `, <a href="${esc(x.notion)}" target="_blank">Notion</a>` : ""}</span><span class="r">${label}</span></div>`;
+      }).join("")}</section>`);
+    }
+
+    // ---- waiting on
+    if (waiting.length) {
+      blocks.push(`<section><h2>Waiting on<span class="n">${waiting.length}</span></h2>${waiting.map(w =>
+        `<div class="item later"><span class="t">${esc(w.title)}</span><span class="s">${esc(w.course)}</span><span class="r">${Math.max(0, Math.floor((now - noon(w.since)) / 864e5))}d</span></div>`).join("")}</section>`);
+    } else quiet.push("no grades pending");
+
+    // ---- sleep, steps and bedtime
+    const H = D.health || {}, nights = H.nights || [], days = H.days || [];
+    const bedLine = `Bed by ${bed.bed} tonight, alarm ${bed.alarm} ${bed.dayName}.`;
+    if (nights.length || days.length) {
+      const last = nights[nights.length - 1] || {}, prevN = nights.slice(0, -1);
+      const isoToday = `${fmt(now,{year:"numeric"})}-${fmt(now,{month:"2-digit"})}-${fmt(now,{day:"2-digit"})}`;
+      const fullDays = days.filter(d => d.date !== isoToday);
+      const yest = fullDays[fullDays.length - 1] || {};
+      const avgMin = mean(prevN.map(n => n.minutes));
+      const delta = avgMin ? Math.round((last.minutes - avgMin) / avgMin * 100) : 0;
+      const night = last.date ? fmt(noon(last.date), { weekday: "long" }) + " night" : "Last night";
+      const cmp = avgMin ? `, ${Math.abs(delta)}% ${delta < 0 ? "less" : "more"} than your average of ${hm(avgMin)}` : "";
+      const n7 = nights.slice(-7), maxN = Math.max(...n7.map(n => n.minutes), H.sleepGoalMin || 480);
+      blocks.push(`<section><h2>Sleep and steps</h2>
+        <div class="body-nums">
+          <div><div class="v">${hm(last.minutes || 0)}</div><div class="k">slept, score ${last.score ?? "none"}</div></div>
+          <div><div class="v">${num(yest.steps)}</div><div class="k">steps yesterday</div></div>
+          <div><div class="v">${last.hr ?? "–"}</div><div class="k">bpm asleep</div></div>
+        </div>
+        <p class="body-line">${night}: ${hm(last.minutes || 0)}${cmp}. ${bedLine}</p>
+        <div class="bars" title="Sleep, last nights">${n7.map((n, i) => `<div class="${i === n7.length - 1 ? "last" : ""}" style="height:${n.minutes / maxN * 100}%" title="${n.date}: ${hm(n.minutes)}, score ${n.score}"></div>`).join("")}</div>
+        <div class="bars-l">${n7.map(n => `<span>${fmt(noon(n.date), { weekday: "narrow" })}</span>`).join("")}</div>
+      </section>`);
+    } else blocks.push(`<section><h2>Bedtime</h2><p class="body-line">${bedLine}</p></section>`);
+
+    if (!active.length && !extra.length) quiet.unshift("no open tasks");
+    const quietLines = [];
+    if (quiet.length) quietLines.push(cap(list(quiet)) + ".");
+    if (auto.ok.length) quietLines.push(cap(list(auto.ok)) + ".");
+    app.innerHTML = blocks.join("") +
+      (quietLines.length ? `<div id="quiet">${quietLines.map(l => `<p>${esc(l)}</p>`).join("")}</div>` : "") +
+      `<footer>${esc(H.device || "Watch")} last synced ${H.lastSync ? time(new Date(H.lastSync)) : "never"}. <a href="${esc(T.notionUrl || "#")}" target="_blank">Open Notion Tasks</a></footer>`;
+  }
+
+  // "Done": the helper ticks the task off in Notion; the next morning run moves it to Done
+  app.addEventListener("click", async (ev) => {
+    const btn = ev.target.closest("button[data-done]");
+    if (!btn || !HELPER) return;
+    const id = btn.dataset.done;
+    saving = true; btn.disabled = true; btn.classList.remove("err"); btn.textContent = "Saving";
+    try {
+      const r = await fetch(`http://127.0.0.1:${HELPER.port}/done?id=${encodeURIComponent(id)}&key=${encodeURIComponent(HELPER.key)}`, { method: "POST" });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || "Notion said no");
+      doneLocal[id] = Date.now(); saveDone(doneLocal);
+      saving = false; render();
+    } catch (e) {
+      saving = false; btn.disabled = false; btn.classList.add("err"); btn.textContent = "Try again";
+      btn.title = /fetch/i.test(e.message) ? "The dashboard helper isn't running" : e.message;
+    }
+  });
+
+  app.addEventListener("input", (ev) => {
+    const id = ev.target.id;
+    if (id === "m-word") draft.word = ev.target.value;
+    else if (id === "m-note") draft.note = ev.target.value;
+    else if (id === "m-energy") { draft.energy = Number(ev.target.value); const n = $("#m-en"); if (n) n.textContent = draft.energy; }
+    else return;
+    draft.dirty = true; moodMsg = ""; saveDraft();
+  });
+  app.addEventListener("click", async (ev) => {
+    const w = ev.target.closest("button[data-want]");
+    if (w) { draft.want = w.dataset.want; draft.dirty = true; saveDraft(); document.querySelectorAll(".mood .seg button").forEach(b => b.classList.toggle("on", b === w)); return; }
+    const btn = ev.target.closest("#m-save");
+    if (!btn || !HELPER || !HELPER.key) return;
+    saving = true; btn.disabled = true; btn.textContent = "Saving";
+    const q = ["word", "energy", "note", "want"].map(k => `${k}=${encodeURIComponent(draft[k] ?? "")}`).join("&");
+    try {
+      const r = await fetch(`http://127.0.0.1:${HELPER.port}/mood?${q}&key=${encodeURIComponent(HELPER.key)}`, { method: "POST" });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || "Save failed");
+      draft.dirty = false; saveDraft();
+      moodMsg = `Saved at ${time(new Date())}. Tonight's pick will use it.`;
+    } catch (e) {
+      moodMsg = /fetch/i.test(e.message) ? "Save failed: the dashboard helper isn't running." : "Save failed: " + e.message;
+    }
+    saving = false; if (document.activeElement) document.activeElement.blur(); render();
+  });
+
+  render();
+  setInterval(render, 30 * 1000);              // keep clock and countdowns live
+  setInterval(() => { if (!saving && !typing()) location.reload(); }, 10 * 60 * 1000); // pick up new data files
+})();
+</script>
+</body>
+</html>
