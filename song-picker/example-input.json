@@ -1,0 +1,11 @@
+{
+ "date": "2026-12-18",
+ "checkin": {"word": "tired", "energy": 4, "note_tags": ["struggle", "waiting"], "want": "match"},
+ "chat_tags": ["longing", "future", "ambition"],
+ "sleep": {"minutes": 420, "avg": 470},
+ "steps": {"today": 6000, "avg": 7000},
+ "today": {"events": 1, "shifts": 0, "exams": 0, "due_2d": 0},
+ "tomorrow": {"events": 0, "shifts": 1, "exams": 0, "due_2d": 0},
+ "tomorrow_alarm": "10:00",
+ "history": [{"date": "2026-12-16", "today": "I Wonder", "tomorrow": "Good Morning"}]
+}

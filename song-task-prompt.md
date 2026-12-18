@@ -1,5 +1,17 @@
 # Nightly "Song of the day" task
 
+The song is chosen by the algorithm in `song-picker/pick.py`, not by the AI's judgement. The task only gathers the inputs, runs the script and writes the result:
+
+- **score = 40 x affect fit + 40 x theme fit + 20 x tempo fit - repeat penalty** (0-100)
+- Affect: each song has an estimated valence (sad to happy) and energy. The day's target point is a weighted blend of the mood word (lexicon), the energy slider, tags from the note and today's chats, sleep and steps vs average, and calendar load. "Lift" moves the target up.
+- Theme: cosine similarity between the day's weighted tags and each song's tags (`python3 pick.py --tags` lists them).
+- Tempo: target BPM from the target energy, Gaussian fit (trap beats count at half tempo).
+- Repeats: a song picked in the last 7 days loses up to 25 points.
+- Ties within 1.5 points and the no-signal case use a date-seeded random choice, so the same inputs always give the same song.
+- No check-in and no chats that day: a date-seeded random song not used in the last 7 days.
+
+Try it: `python3 song-picker/pick.py song-picker/example-input.json`
+
 A Claude scheduled task (daily, 22:43 local time) with the Notion, Withings, Google Calendar and Spotify connectors. Prompt, with personal details removed:
 
 > Pick the Kanye West song from my Spotify playlist "Kanye West" that best fits TODAY, and one to start TOMORROW with, and write them to my Notion page "Song of the day" (<page id>).

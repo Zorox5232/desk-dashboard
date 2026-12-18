@@ -14,7 +14,8 @@ Built with Claude. Plain HTML + PowerShell, no build step, no npm.
 | `start-dashboard.vbs`, `stop-dashboard.ps1`, `restart-dashboard.bat` | Start, stop, restart |
 | `fonts/` | IBM Plex, stored locally (SIL Open Font License) |
 | `example-data/` | Sample data files to try the page without any accounts |
-| `song-task-prompt.md` | The nightly scheduled task that picks the song |
+| `song-picker/pick.py` | The song-picking algorithm (affect, theme and tempo scoring) |
+| `song-task-prompt.md` | The nightly scheduled task that gathers the inputs and runs the picker |
 
 ## Try it in 10 seconds
 Copy the files from `example-data/` next to `dashboard.html` and open `dashboard.html` in Chrome.
